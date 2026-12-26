@@ -1,227 +1,137 @@
-# Loan Management System (LMS)
+# Loan Management System
 
-A full-stack Loan Management System built for the MERN/Next.js assignment workflow. The system contains a borrower loan application portal and an internal operations dashboard with role-based access control.
+A full-stack loan origination and collection system: borrowers apply for a loan through a guided portal, and operations staff move it through sanction, disbursement and repayment on a role-restricted dashboard.
 
-## Live Links
+![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
 
-Working Video:
-[_LINK_](https://drive.google.com/file/d/1Wqnj3VRALAA_Y-2mOFFHvoMrrOkaV3q-/view?usp=drivesdk)
+[Walkthrough video](https://drive.google.com/file/d/1Wqnj3VRALAA_Y-2mOFFHvoMrrOkaV3q-/view?usp=drivesdk) · [API contract](loan-management-system/docs/API_CONTRACT.md) · [Design notes](loan-management-system/docs/WORKFLOW_AND_DESIGN.md)
 
-Deployed Link :  
-https://striking-wisdom-production-cf16.up.railway.app
-
-Backend API:  
-https://loan-management-system-production-857b.up.railway.app/api
-
-GitHub Repository:  
-https://github.com/pradeep02712/loan-management-system
-
-
-## Login Credentials
-
-All seeded users use the same password:
-
-```text
-Password@123
-```
-
-| Role | Email | Password |
-|---|---|---|
-| Admin | admin@lms.dev | Password@123 |
-| Sales | sales@lms.dev | Password@123 |
-| Sanction | sanction@lms.dev | Password@123 |
-| Disbursement | disbursement@lms.dev | Password@123 |
-| Collection | collection@lms.dev | Password@123 |
-| Borrower | borrower@lms.dev | Password@123 |
-
-## Tech Stack
-
-- **Frontend:** Next.js App Router, TypeScript, Tailwind CSS
-- **Backend:** Node.js, Express.js, TypeScript
-- **Database:** MongoDB, Mongoose
-- **Authentication:** JWT, bcrypt
-- **File Upload:** Multer with PDF/JPG/PNG validation
-- **Deployment:** Railway
+The application lives in [`loan-management-system/`](loan-management-system/). It was built as a MERN/Next.js assignment and is meant to be run locally.
 
 ## Features
 
-### Borrower Portal
+**Borrower portal**
+- Registration and login
+- Eligibility check by a server-side business rule engine (BRE)
+- Salary slip upload (PDF, JPG or PNG, up to 5 MB)
+- Loan amount and tenure selection with a live repayment calculation
+- Loan status, outstanding balance and payment history
 
-- Borrower registration and login
-- Protected borrower application flow
-- Personal details form
-- Server-side Business Rule Engine (BRE)
-- Salary slip upload with file validation
-- Loan amount and tenure selection
-- Live simple-interest repayment calculation
-- Loan creation after successful application
+**Operations dashboard**
+- Sales: registered borrowers who have not yet applied for a loan
+- Sanction: approve, or reject with a reason
+- Disbursement: mark sanctioned loans as disbursed
+- Collection: record payments by unique UTR number; a loan closes automatically once repaid in full
 
-### Operations Dashboard
+**Security**
+- bcrypt password hashing and JWT authentication
+- Role checks enforced on the API, mirrored by protected routes in the UI
+- Request validation with Zod, security headers with Helmet
 
-- Admin dashboard with access to all modules
-- Sales module for registered borrowers/leads
-- Sanction module for applied loans
-- Disbursement module for sanctioned loans
-- Collection module for active disbursed loans
-- Payment recording with unique UTR validation
-- Auto-close loan when total paid equals total repayment
+## Architecture
 
-### Security and Access Control
+```mermaid
+flowchart LR
+    UI["Next.js client<br/>borrower portal and dashboard"] -->|"REST + Bearer token"| API["Express API"]
+    API --> MW["Authentication, role check,<br/>Zod validation, Multer upload"]
+    MW --> CTL["Controllers"]
+    CTL --> BRE["Business rule engine"]
+    CTL --> DB[("MongoDB<br/>users, applications,<br/>loans, payments")]
+    MW --> FS[["Local uploads directory"]]
+```
 
-- Password hashing using bcrypt
-- JWT-based authentication
-- Backend API authorization middleware
-- Frontend protected routes
-- Role-based access control for Admin, Sales, Sanction, Disbursement, Collection, and Borrower
-- Borrowers cannot access operations dashboard
-- Executive roles can access only their assigned module
+### Loan lifecycle
 
-## Project Structure
+```mermaid
+stateDiagram-v2
+    [*] --> APPLIED: borrower applies
+    APPLIED --> SANCTIONED: sanction team approves
+    APPLIED --> REJECTED: sanction team rejects
+    SANCTIONED --> DISBURSED: disbursement team releases
+    DISBURSED --> CLOSED: repaid in full
+    REJECTED --> [*]
+    CLOSED --> [*]
+```
+
+## Business rules
+
+| Rule | Value |
+|---|---|
+| Applicant age | 23 to 50 years |
+| Minimum monthly salary | ₹25,000 |
+| PAN format | `ABCDE1234F` |
+| Employment | Salaried or self-employed |
+| Loan amount | ₹50,000 to ₹5,00,000 |
+| Tenure | 30 to 365 days |
+| Interest | 12% per annum, simple: `amount × 12 × days / 36500` |
+
+A borrower can hold only one active loan at a time.
+
+## Getting started
+
+Requires Node.js, npm, and MongoDB (or Docker to run the bundled MongoDB service).
+
+```bash
+git clone https://github.com/pradeep02712/loan-management-system.git
+cd loan-management-system/loan-management-system
+
+# install root, server and client dependencies
+npm install
+npm install --prefix server
+npm install --prefix client
+
+# configure
+cp server/.env.example server/.env
+cp client/.env.example client/.env.local
+
+# start MongoDB, create demo accounts, run both apps
+docker compose up -d
+npm run seed
+npm run dev
+```
+
+The client runs on `http://localhost:3000` and the API on `http://localhost:4000/api` (health check: `/api/health`). Set a long random `JWT_SECRET` in `server/.env` before using the app anywhere other than your own machine.
+
+### Demo accounts
+
+Created by `npm run seed` for local use. All use the password `Password@123`.
+
+| Email | Role | Access |
+|---|---|---|
+| `admin@lms.dev` | Admin | All dashboard modules |
+| `sales@lms.dev` | Sales | Leads |
+| `sanction@lms.dev` | Sanction | Applied loans |
+| `disbursement@lms.dev` | Disbursement | Sanctioned loans |
+| `collection@lms.dev` | Collection | Disbursed loans and payments |
+| `borrower@lms.dev` | Borrower | Borrower portal |
+
+## Usage walkthrough
+
+1. Sign in as the borrower and enter a date of birth, PAN and salary that satisfy the rules above.
+2. Upload a salary slip, choose ₹1,00,000 for 180 days (total repayment ₹1,05,917.81) and apply.
+3. Sign in as `sanction@lms.dev`, approve the loan, then disburse it as `disbursement@lms.dev`.
+4. Record a payment as `collection@lms.dev`; paying the full outstanding amount closes the loan.
+
+## Project layout
 
 ```text
 loan-management-system/
-├── client/                 # Next.js frontend
-│   ├── app/                # App Router pages
-│   ├── components/         # Shared UI components
-│   ├── lib/                # API helpers, auth context, utilities
-│   └── .env.example
-├── server/                 # Express backend
-│   ├── src/
-│   │   ├── config/         # Environment and DB config
-│   │   ├── constants/      # Enums and status constants
-│   │   ├── controllers/    # Request handlers
-│   │   ├── middleware/     # Auth, RBAC, upload, errors
-│   │   ├── models/         # Mongoose schemas
-│   │   ├── routes/         # REST API routes
-│   │   ├── seed/           # Seed users script
-│   │   ├── services/       # BRE and business logic
-│   │   └── validation/     # Zod validations
-│   └── .env.example
-├── docs/                   # Workflow and API documentation
-├── docker-compose.yml      # Optional MongoDB container
-├── package.json            # Root scripts
-└── README.md
+├── client/          Next.js App Router frontend
+│   ├── app/         Pages: login, register, borrower, dashboard
+│   ├── components/  Header and route protection
+│   └── lib/         API client, auth context, formatting
+├── server/          Express API
+│   └── src/         config, controllers, middleware, models, routes, services, validation
+├── docs/            API contract and workflow design
+└── docker-compose.yml
 ```
 
+## Known limitations
 
-## Testing Workflow
-
-### Borrower workflow
-
-1. Open `http://localhost:3000` or the live app URL.
-2. Login with `borrower@lms.dev` and password `Password@123`.
-3. Fill personal details.
-4. Run BRE eligibility check.
-5. Upload salary slip as PDF/JPG/PNG under 5 MB.
-6. Select loan amount and tenure.
-7. Review repayment calculation.
-8. Submit loan application.
-
-### BRE fail test data
-
-Use this data to verify rejection:
-
-```text
-Full Name: Test Fail User
-PAN: ABC123
-Date of Birth: 2007-01-01
-Monthly Salary: 20000
-Employment Mode: Unemployed
-```
-
-Expected result: application should be blocked with validation/BRE errors.
-
-### BRE pass test data
-
-Use this data to apply successfully:
-
-```text
-Full Name: Raman Singh
-PAN: ABCDE1234F
-Date of Birth: 1996-08-15
-Monthly Salary: 50000
-Employment Mode: Salaried
-```
-
-Example loan configuration:
-
-```text
-Loan Amount: 100000
-Tenure: 180 days
-```
-
-### Admin/executive workflow
-
-1. Login with `admin@lms.dev` to access all dashboard modules.
-2. Login with role-specific accounts to test restricted module access.
-3. Move a loan through the lifecycle:
-   - Applied → Sanctioned or Rejected
-   - Sanctioned → Disbursed
-   - Disbursed → Closed after full repayment
-
-Example payment for a ₹1,00,000 loan with 180 days tenure:
-
-```text
-UTR Number: UTRRAMAN001
-Amount: 105917.81
-Date: Today's date
-```
-
-Use a new unique UTR for every new payment.
-
-## Loan Rules
-
-### BRE eligibility rules
-
-The server rejects the borrower if any rule fails:
-
-- Age must be between 23 and 50
-- Monthly salary must be at least ₹25,000
-- PAN must match valid PAN format
-- Employment mode must not be Unemployed
-
-Valid PAN format example:
-
-```text
-ABCDE1234F
-```
-
-### Loan configuration
-
-- Loan amount range: ₹50,000 to ₹5,00,000
-- Tenure range: 30 to 365 days
-- Interest rate: 12% per annum
-- Interest type: Simple Interest
-
-Formula:
-
-```text
-SI = (P × R × T) / (365 × 100)
-Total Repayment = P + SI
-```
-
-## Role-Based Access
-
-| Role | Access |
-|---|---|
-| Admin | All dashboard modules |
-| Sales | Sales module only |
-| Sanction | Sanction module only |
-| Disbursement | Disbursement module only |
-| Collection | Collection module only |
-| Borrower | Borrower portal only |
-
-
-
-Working Video:
-[_LINK_](https://drive.google.com/file/d/1Wqnj3VRALAA_Y-2mOFFHvoMrrOkaV3q-/view?usp=drivesdk)
-
-Login Credentials:
-Admin - admin@lms.dev / Password@123
-Sales - sales@lms.dev / Password@123
-Sanction - sanction@lms.dev / Password@123
-Disbursement - disbursement@lms.dev / Password@123
-Collection - collection@lms.dev / Password@123
-Borrower - borrower@lms.dev / Password@123
-```
-
+- Uploaded salary slips are served from `/uploads` without authentication; add an authorised download route before handling real documents.
+- Files are stored on local disk, which does not persist on most hosting platforms.
+- There is no automated test suite.
